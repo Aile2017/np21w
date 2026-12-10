@@ -2521,6 +2521,9 @@
     <ClInclude Include="..\debugsub.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="..\debugsub_ia32.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="..\keystat.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -2618,6 +2621,9 @@
       <Filter>ヘッダー ファイル\cbus</Filter>
     </ClInclude>
     <ClInclude Include="..\codecnv\codecnv.h">
+      <Filter>ヘッダー ファイル\codecnv</Filter>
+    </ClInclude>
+    <ClInclude Include="..\codecnv\textcnv.h">
       <Filter>ヘッダー ファイル\codecnv</Filter>
     </ClInclude>
     <ClInclude Include="..\common\_memory.h">
@@ -2869,6 +2875,9 @@
     <ClInclude Include="..\io\npclipio.h">
       <Filter>ヘッダー ファイル\io</Filter>
     </ClInclude>
+    <ClInclude Include="..\io\npjoyio.h">
+      <Filter>ヘッダー ファイル\io</Filter>
+    </ClInclude>
     <ClInclude Include="..\io\pcidev.h">
       <Filter>ヘッダー ファイル\io</Filter>
     </ClInclude>
@@ -2963,6 +2972,9 @@
       <Filter>ヘッダー ファイル\sound</Filter>
     </ClInclude>
     <ClInclude Include="..\sound\pcmmix.h">
+      <Filter>ヘッダー ファイル\sound</Filter>
+    </ClInclude>
+    <ClInclude Include="..\sound\firresample.h">
       <Filter>ヘッダー ファイル\sound</Filter>
     </ClInclude>
     <ClInclude Include="..\sound\psggen.h">
@@ -3089,6 +3101,9 @@
       <Filter>ヘッダー ファイル\win9x</Filter>
     </ClInclude>
     <ClInclude Include="np2.h">
+      <Filter>ヘッダー ファイル\win9x</Filter>
+    </ClInclude>
+    <ClInclude Include="commonfix.h">
       <Filter>ヘッダー ファイル\win9x</Filter>
     </ClInclude>
     <ClInclude Include="np2arg.h">
@@ -3379,6 +3394,9 @@
     <ClInclude Include="..\diskimage\img_strres.h">
       <Filter>ヘッダー ファイル\diskimage</Filter>
     </ClInclude>
+    <ClInclude Include="..\diskimage\win9x\img_dosio.h">
+      <Filter>ヘッダー ファイル\diskimage</Filter>
+    </ClInclude>
     <ClInclude Include="..\diskimage\cd\cdd_ccd.h">
       <Filter>ヘッダー ファイル\diskimage\cd</Filter>
     </ClInclude>
@@ -3641,6 +3659,9 @@
       <Filter>ヘッダー ファイル\i386c\ia32\instructions\fpu\softfloat3</Filter>
     </ClInclude>
     <ClInclude Include="..\i386c\ia32\instructions\fpu\softfloat3\opts-GCC.h">
+      <Filter>ヘッダー ファイル\i386c\ia32\instructions\fpu\softfloat3</Filter>
+    </ClInclude>
+    <ClInclude Include="..\i386c\ia32\instructions\fpu\softfloat3\opts-MSVC.h">
       <Filter>ヘッダー ファイル\i386c\ia32\instructions\fpu\softfloat3</Filter>
     </ClInclude>
     <ClInclude Include="..\i386c\ia32\instructions\fpu\softfloat3\platform.h">

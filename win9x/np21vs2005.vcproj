@@ -1912,6 +1912,10 @@
 				>
 			</File>
 			<File
+				RelativePath="..\debugsub_ia32.h"
+				>
+			</File>
+			<File
 				RelativePath="..\keystat.h"
 				>
 			</File>

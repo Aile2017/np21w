@@ -832,6 +832,7 @@
     <ClInclude Include="..\cbus\scsiio.h" />
     <ClInclude Include="..\cbus\smpu98.h" />
     <ClInclude Include="..\codecnv\codecnv.h" />
+    <ClInclude Include="..\codecnv\textcnv.h" />
     <ClInclude Include="..\common.h" />
     <ClInclude Include="..\common\arc.h" />
     <ClInclude Include="..\common\arcunzip.h" />
@@ -868,6 +869,7 @@
     <ClInclude Include="..\diskimage\fd\fdd_xdf.h" />
     <ClInclude Include="..\diskimage\img_common.h" />
     <ClInclude Include="..\diskimage\img_strres.h" />
+    <ClInclude Include="..\diskimage\win9x\img_dosio.h" />
     <ClInclude Include="..\fdd\d88head.h" />
     <ClInclude Include="..\fdd\diskdrv.h" />
     <ClInclude Include="..\fdd\fdd_mtr.h" />
@@ -995,6 +997,7 @@
     <ClInclude Include="..\sound\opntimer.h" />
     <ClInclude Include="..\sound\pcm86.h" />
     <ClInclude Include="..\sound\pcmmix.h" />
+    <ClInclude Include="..\sound\firresample.h" />
     <ClInclude Include="..\sound\psggen.h" />
     <ClInclude Include="..\sound\rhythm.h" />
     <ClInclude Include="..\sound\s98.h" />
@@ -1122,6 +1125,7 @@
     <ClInclude Include="misc\WndProc.h" />
     <ClInclude Include="mousemng.h" />
     <ClInclude Include="np2.h" />
+    <ClInclude Include="commonfix.h" />
     <ClInclude Include="np2arg.h" />
     <ClInclude Include="np2mt.h" />
     <ClInclude Include="oemtext.h" />

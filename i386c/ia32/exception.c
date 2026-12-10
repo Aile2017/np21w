@@ -61,6 +61,128 @@ static const int dftable[4][4] = {
 	{ 1, 1, 1, 1, },
 };
 
+// 例外履歴が必要なら。若干負荷は増える
+#define IA32_EXCEPTION_TRACE
+
+#ifdef IA32_EXCEPTION_TRACE
+#define EXCEPTION_TRACE_MAX 3
+
+typedef struct {
+	int depth, num, error_code;
+	int delivered, delivered_errorp, delivered_error;
+	UINT16 cs, ss, tr, ldtr;
+	UINT32 eip, prev_eip, esp, prev_esp, eflags;
+	UINT32 cr0, cr2, cr3;
+	UINT8 cpl, pm, paging, vm86, ss32, backout_sp;
+	descriptor_t cs_desc, ss_desc;
+} exception_trace_t;
+
+static exception_trace_t exception_trace[EXCEPTION_TRACE_MAX];
+static int exception_trace_count;
+
+static exception_trace_t *
+exception_trace_record(int num, int error_code)
+{
+	exception_trace_t *t;
+	int depth = CPU_STAT_EXCEPTION_COUNTER;
+
+	if (depth == 1 || exception_trace_count == 0 ||
+	    exception_trace[exception_trace_count - 1].depth != depth - 1) {
+		exception_trace_count = 0;
+	}
+	if (exception_trace_count >= EXCEPTION_TRACE_MAX) {
+		exception_trace_count = 0;
+	}
+	t = &exception_trace[exception_trace_count++];
+	t->depth = depth;
+	t->num = num;
+	t->error_code = error_code;
+	t->delivered = -1;
+	t->delivered_errorp = 0;
+	t->delivered_error = 0;
+	t->cs = CPU_CS;
+	t->ss = CPU_SS;
+	t->tr = CPU_TR;
+	t->ldtr = CPU_LDTR;
+	t->eip = CPU_EIP;
+	t->prev_eip = CPU_PREV_EIP;
+	t->esp = CPU_ESP;
+	t->prev_esp = CPU_PREV_ESP;
+	t->eflags = REAL_EFLAGREG;
+	t->cr0 = CPU_CR0;
+	t->cr2 = CPU_CR2;
+	t->cr3 = CPU_CR3;
+	t->cpl = CPU_STAT_CPL;
+	t->pm = CPU_STAT_PM;
+	t->paging = CPU_STAT_PAGING;
+	t->vm86 = CPU_STAT_VM86;
+	t->ss32 = CPU_STAT_SS32;
+	t->backout_sp = CPU_STATSAVE.cpu_stat.backout_sp;
+	t->cs_desc = CPU_CS_DESC;
+	t->ss_desc = CPU_SS_DESC;
+	return t;
+}
+
+static const char *
+exception_trace_name(int num)
+{
+	return ((unsigned int)num < EXCEPTION_NUM) ? exception_str[num] : "unknown";
+}
+
+static void
+exception_trace_panic(void)
+{
+	char buf[3072];
+	char delivery[96];
+	size_t len;
+	int i;
+	const exception_trace_t *t;
+
+	snprintf(buf, sizeof(buf),
+	    "exception: catch triple fault! (depth=%u, previous=%s)\n"
+	    "Exception chain (state at entry, before EIP/ESP rollback):",
+	    (unsigned int)CPU_STAT_EXCEPTION_COUNTER,
+	    exception_trace_name(CPU_STAT_PREV_EXCEPTION));
+	buf[sizeof(buf) - 1] = '\0';
+	for (i = 0; i < exception_trace_count; i++) {
+		t = &exception_trace[i];
+		if (t->delivered < 0) {
+			snprintf(delivery, sizeof(delivery), "not delivered");
+		} else if (t->delivered_errorp) {
+			snprintf(delivery, sizeof(delivery), "%s (%02x), error=%08x",
+			    exception_trace_name(t->delivered), (unsigned int)t->delivered,
+			    (unsigned int)t->delivered_error);
+		} else {
+			snprintf(delivery, sizeof(delivery), "%s (%02x), no error code",
+			    exception_trace_name(t->delivered), (unsigned int)t->delivered);
+		}
+		delivery[sizeof(delivery) - 1] = '\0';
+		len = strlen(buf);
+		snprintf(buf + len, sizeof(buf) - len,
+		    "\n[%d] %s (%02x) raw_err=%08x -> %s\n"
+		    " CS:EIP=%04x:%08x prev=%08x SS:ESP=%04x:%08x prev=%08x\n"
+		    " CR0=%08x CR2=%08x CR3=%08x FLAGS=%08x TR=%04x LDTR=%04x\n"
+		    " CPL=%u PM=%u PG=%u VM86=%u SS32=%u backout_sp=%u\n"
+		    " CS cache: base=%08x limit=%08x V=%u P=%u type=%x S=%u DPL=%u RPL=%u D=%u flags=%02x\n"
+		    " SS cache: base=%08x limit=%08x V=%u P=%u type=%x S=%u DPL=%u RPL=%u D=%u flags=%02x",
+		    t->depth, exception_trace_name(t->num), (unsigned int)t->num,
+		    (unsigned int)t->error_code, delivery,
+		    t->cs, t->eip, t->prev_eip, t->ss, t->esp, t->prev_esp,
+		    t->cr0, t->cr2, t->cr3, t->eflags, t->tr, t->ldtr,
+		    t->cpl, t->pm, t->paging, t->vm86, t->ss32, t->backout_sp,
+		    t->cs_desc.u.seg.segbase, t->cs_desc.u.seg.limit,
+		    t->cs_desc.valid, t->cs_desc.p, t->cs_desc.type, t->cs_desc.s,
+		    t->cs_desc.dpl, t->cs_desc.rpl, t->cs_desc.d, t->cs_desc.flag,
+		    t->ss_desc.u.seg.segbase, t->ss_desc.u.seg.limit,
+		    t->ss_desc.valid, t->ss_desc.p, t->ss_desc.type, t->ss_desc.s,
+		    t->ss_desc.dpl, t->ss_desc.rpl, t->ss_desc.d, t->ss_desc.flag);
+		buf[sizeof(buf) - 1] = '\0';
+	}
+	exception_trace_count = 0;
+	ia32_panic("%s\n\nCPU state at panic:", buf);
+}
+#endif
+
 void CPUCALL
 exception(int num, int error_code)
 {
@@ -69,6 +191,9 @@ exception(int num, int error_code)
 	extern CPU_REGS cpu_debug_rep_regs;
 #endif
 	int errorp = 0;
+#ifdef IA32_EXCEPTION_TRACE
+	exception_trace_t *trace;
+#endif
 
 	__ASSERT((unsigned int)num < EXCEPTION_NUM);
 
@@ -89,10 +214,17 @@ exception(int num, int error_code)
 #endif
 
 	CPU_STAT_EXCEPTION_COUNTER_INC();
+#ifdef IA32_EXCEPTION_TRACE
+	trace = exception_trace_record(num, error_code);
+#endif
 	if ((CPU_STAT_EXCEPTION_COUNTER >= 3) 
 	 || (CPU_STAT_EXCEPTION_COUNTER == 2 && CPU_STAT_PREV_EXCEPTION == DF_EXCEPTION)) {
 		/* Triple fault */
+#ifdef IA32_EXCEPTION_TRACE
+		exception_trace_panic();
+#else
 		ia32_panic("exception: catch triple fault!");
+#endif
 	}
 
 	switch (num) {
@@ -154,11 +286,19 @@ exception(int num, int error_code)
 		}
 	}
 	CPU_STAT_PREV_EXCEPTION = num;
+#ifdef IA32_EXCEPTION_TRACE
+	trace->delivered = num;
+	trace->delivered_errorp = errorp;
+	trace->delivered_error = error_code;
+#endif
 
 	VERBOSE(("exception: ---------------------------------------------------------------- end"));
 
 	interrupt(num, INTR_TYPE_EXCEPTION, errorp, error_code);
 	CPU_STAT_EXCEPTION_COUNTER_CLEAR();
+#ifdef IA32_EXCEPTION_TRACE
+	exception_trace_count = 0;
+#endif
 	siglongjmp(exec_1step_jmpbuf, 1);
 }
 

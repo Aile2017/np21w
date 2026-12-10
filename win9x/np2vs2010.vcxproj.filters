@@ -1442,6 +1442,9 @@
     <ClInclude Include="..\codecnv\codecnv.h">
       <Filter>ヘッダー ファイル\codecnv</Filter>
     </ClInclude>
+    <ClInclude Include="..\codecnv\textcnv.h">
+      <Filter>ヘッダー ファイル\codecnv</Filter>
+    </ClInclude>
     <ClInclude Include="..\common\_memory.h">
       <Filter>ヘッダー ファイル\common</Filter>
     </ClInclude>
@@ -1727,6 +1730,9 @@
     <ClInclude Include="..\sound\pcmmix.h">
       <Filter>ヘッダー ファイル\sound</Filter>
     </ClInclude>
+    <ClInclude Include="..\sound\firresample.h">
+      <Filter>ヘッダー ファイル\sound</Filter>
+    </ClInclude>
     <ClInclude Include="..\sound\psggen.h">
       <Filter>ヘッダー ファイル\sound</Filter>
     </ClInclude>
@@ -1830,6 +1836,9 @@
       <Filter>ヘッダー ファイル\win9x</Filter>
     </ClInclude>
     <ClInclude Include="np2.h">
+      <Filter>ヘッダー ファイル\win9x</Filter>
+    </ClInclude>
+    <ClInclude Include="commonfix.h">
       <Filter>ヘッダー ファイル\win9x</Filter>
     </ClInclude>
     <ClInclude Include="np2arg.h">
@@ -2112,6 +2121,9 @@
       <Filter>ヘッダー ファイル\diskimage</Filter>
     </ClInclude>
     <ClInclude Include="..\diskimage\img_strres.h">
+      <Filter>ヘッダー ファイル\diskimage</Filter>
+    </ClInclude>
+    <ClInclude Include="..\diskimage\win9x\img_dosio.h">
       <Filter>ヘッダー ファイル\diskimage</Filter>
     </ClInclude>
     <ClInclude Include="..\diskimage\cd\cdd_ccd.h">

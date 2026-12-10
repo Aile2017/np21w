@@ -28,6 +28,7 @@
 #include "ia32.mcr"
 
 #include "pccore.h"
+#include "debugsub.h"
 #include "iocore.h"
 #include "dmax86.h"
 #include "bios/bios.h"
@@ -303,17 +304,45 @@ void
 ia32_panic(const char *str, ...)
 {
 	extern char *cpu_reg2str(void);
-	char buf[2048];
+	char buf[4096];
+	const char *regstr;
+	size_t len;
 	va_list ap;
 
 	va_start(ap, str);
-	vsnprintf(buf, sizeof(buf), str, ap);
+	vsnprintf(buf, sizeof(buf) - 512, str, ap);
 	va_end(ap);
-	strcat(buf, "\n");
-	strcat(buf, cpu_reg2str());
+	buf[sizeof(buf) - 513] = '\0';
+	len = strlen(buf);
+	regstr = cpu_reg2str();
+	snprintf(buf + len, sizeof(buf) - len, "\n%s", regstr);
+	buf[sizeof(buf) - 1] = '\0';
 	VERBOSE(("%s", buf));
 
+#if defined(_WIN32)
+	{
+		char prompt[1024];
+		size_t summarylen = strcspn(buf, "\r\n");
+		const char *ellipsis = "";
+
+		if (summarylen > 160) {
+			summarylen = 160;
+			ellipsis = "...";
+		}
+		snprintf(prompt, sizeof(prompt),
+			"%.*s%s\n%s\n\n"
+			"Save memory and register dumps before continuing?\n"
+			"The full diagnostic information will be saved in error.log.",
+			(int)summarylen, buf, ellipsis, regstr);
+		prompt[sizeof(prompt) - 1] = '\0';
+		if (MessageBoxA(NULL, prompt, "ia32_panic",
+			MB_YESNO | MB_DEFBUTTON2 | MB_ICONERROR) == IDYES) {
+			debugsub_panicdump(buf);
+		}
+	}
+#else
 	msgbox("ia32_panic", buf);
+#endif
 
 #if defined(IA32_REBOOT_ON_PANIC)
 	VERBOSE(("ia32_panic: reboot"));

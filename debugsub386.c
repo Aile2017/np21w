@@ -22,6 +22,7 @@ void debugpageptr(UINT32 addr);
 #define	CRCONST		str_crlf
 #endif
 
+#include "debugsub_ia32.h"
 
 static const OEMCHAR s_nv[] = OEMTEXT("NV");
 static const OEMCHAR s_ov[] = OEMTEXT("OV");
@@ -120,24 +121,13 @@ static OEMCHAR	work[256];
 
 static void debugsub_registerdump(void) {
 
-	FILEH	fh;
-	OEMCHAR	work[512];
-const OEMCHAR	*p;
+	FILEH fh;
 
 	fh = file_create_c(file_registerlog);
 	if (fh == FILEH_INVALID) {
 		return;
 	}
-	p = debugsub_regs();
-	file_write(fh, p, OEMSTRLEN(p) * sizeof(OEMCHAR));
-	OEMSPRINTF(work,
-			OEMTEXT("FS=%.4x  GS=%.4x  EFLAGS=%.8x  PREV_EIP=%.8x") OEMTEXT(CRLITERAL)
-			OEMTEXT("CR0=%.8x  CR2=%.8x  CR3=%.8x") OEMTEXT(CRLITERAL)
-			OEMTEXT("GDTR=%.8x:%.4x  IDTR=%.8x:%.4x") OEMTEXT(CRLITERAL),
-			CPU_FS, CPU_GS, CPU_EFLAG, CPU_PREV_EIP,
-			CPU_CR0, CPU_CR2, CPU_CR3,
-			CPU_GDTR_BASE, CPU_GDTR_LIMIT, CPU_IDTR_BASE, CPU_IDTR_LIMIT);
-	file_write(fh, work, OEMSTRLEN(work) * sizeof(OEMCHAR));
+	debugsub_write_ia32_registers(fh);
 	file_close(fh);
 }
 

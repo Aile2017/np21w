@@ -19,6 +19,9 @@
 #define	CRCONST		str_crlf
 #endif
 
+#if defined(CPUCORE_IA32)
+#include "debugsub_ia32.h"
+#endif
 
 static const OEMCHAR s_nv[] = OEMTEXT("NV");
 static const OEMCHAR s_ov[] = OEMTEXT("OV");
@@ -61,7 +64,6 @@ static const OEMCHAR file_i286ds[] = OEMTEXT("i286_ds.%.3u");
 static const OEMCHAR file_i286es[] = OEMTEXT("i286_es.%.3u");
 static const OEMCHAR file_i286ss[] = OEMTEXT("i286_ss.%.3u");
 static const OEMCHAR file_memorybin[] = OEMTEXT("memory.bin");
-static const OEMCHAR file_extmemorybin[] = OEMTEXT("extmemory.bin");
 static const OEMCHAR file_registerlog[] = OEMTEXT("register.log");
 
 static const OEMCHAR str_register[] =								\
@@ -117,26 +119,16 @@ static OEMCHAR	work[256];
 static void debugsub_registerdump(void) {
 
 	FILEH	fh;
+#if !defined(CPUCORE_IA32)
 	char	work[1024];
+#endif
 
 	fh = file_create_c(file_registerlog);
 	if (fh == FILEH_INVALID) {
 		return;
 	}
 #if defined(CPUCORE_IA32)
-	SPRINTF(work,
-			"EAX=%.8x  EBX=%.8x  ECX=%.8x  EDX=%.8x" CRLITERAL
-			"ESP=%.8x  EBP=%.8x  ESI=%.8x  EDI=%.8x" CRLITERAL
-			"DS=%.4x  ES=%.4x  SS=%.4x  CS=%.4x  FS=%.4x  GS=%.4x" CRLITERAL
-			"EIP=%.8x  PREV_EIP=%.8x  EFLAGS=%.8x" CRLITERAL
-			"CR0=%.8x  CR2=%.8x  CR3=%.8x" CRLITERAL
-			"GDTR=%.8x:%.4x  IDTR=%.8x:%.4x" CRLITERAL,
-			CPU_EAX, CPU_EBX, CPU_ECX, CPU_EDX,
-			CPU_ESP, CPU_EBP, CPU_ESI, CPU_EDI,
-			CPU_DS, CPU_ES, CPU_SS, CPU_CS, CPU_FS, CPU_GS,
-			CPU_EIP, CPU_PREV_EIP, CPU_EFLAG,
-			CPU_CR0, CPU_CR2, CPU_CR3,
-			CPU_GDTR_BASE, CPU_GDTR_LIMIT, CPU_IDTR_BASE, CPU_IDTR_LIMIT);
+	debugsub_write_ia32_registers(fh);
 #else
 	SPRINTF(work,
 			"AX=%.4x  BX=%.4x  CX=%.4x  DX=%.4x" CRLITERAL
@@ -147,8 +139,8 @@ static void debugsub_registerdump(void) {
 			CPU_SP, CPU_BP, CPU_SI, CPU_DI,
 			CPU_DS, CPU_ES, CPU_SS, CPU_CS,
 			CPU_IP, CPU_FLAG, CPU_MSW);
-#endif
 	file_write(fh, work, STRLEN(work));
+#endif
 	file_close(fh);
 }
 
@@ -226,24 +218,33 @@ void debugsub_memorydumpall(void) {
 
 	FILEH	fh;
 	int		i;
+	const UINT8 *extmem;
+	UINT32 extsize;
+	UINT chunk;
 
 	debugsub_registerdump();
 	fh = file_create_c(file_memorybin);
-	if (fh != FILEH_INVALID) {
-		for (i = 0; i < 34; i++)
-		{
-			file_write(fh, mem + i * 0x8000, 0x8000);
+	if (fh == FILEH_INVALID) {
+		return;
+	}
+	for (i = 0; i < 34; i++) {
+		if (file_write(fh, mem + i * 0x8000, 0x8000) != 0x8000) {
+			file_close(fh);
+			return;
 		}
-		file_close(fh);
 	}
 
-	fh = file_create_c(file_extmemorybin);
-	if (fh != FILEH_INVALID) {
-		UINT8* extmem = CPU_EXTMEM;
-		UINT32 extsize = CPU_EXTMEMSIZE;
-		file_write(fh, extmem, extsize);
-		file_close(fh);
+	if (CPU_EXTMEM && CPU_EXTMEMSIZE > 0x10000) {
+		extmem = CPU_EXTMEM + 0x10000;
+		extsize = CPU_EXTMEMSIZE - 0x10000;
+		while (extsize) {
+			chunk = (UINT)min(extsize, 0x8000U);
+			if (file_write(fh, extmem, chunk) != chunk) {
+				break;
+			}
+			extmem += chunk;
+			extsize -= chunk;
+		}
 	}
+	file_close(fh);
 }
-
-

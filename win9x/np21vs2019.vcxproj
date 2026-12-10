@@ -1232,6 +1232,7 @@
     <ClInclude Include="..\cbus\scsiio.h" />
     <ClInclude Include="..\cbus\smpu98.h" />
     <ClInclude Include="..\codecnv\codecnv.h" />
+    <ClInclude Include="..\codecnv\textcnv.h" />
     <ClInclude Include="..\common.h" />
     <ClInclude Include="..\common\arc.h" />
     <ClInclude Include="..\common\arcunzip.h" />
@@ -1248,6 +1249,7 @@
     <ClInclude Include="..\common\wavefile.h" />
     <ClInclude Include="..\common\_memory.h" />
     <ClInclude Include="..\debugsub.h" />
+    <ClInclude Include="..\debugsub_ia32.h" />
     <ClInclude Include="..\diskimage\cddfile.h" />
     <ClInclude Include="..\diskimage\cd\cdd_ccd.h" />
     <ClInclude Include="..\diskimage\cd\cdd_cue.h" />
@@ -1268,6 +1270,7 @@
     <ClInclude Include="..\diskimage\fd\fdd_xdf.h" />
     <ClInclude Include="..\diskimage\img_common.h" />
     <ClInclude Include="..\diskimage\img_strres.h" />
+    <ClInclude Include="..\diskimage\win9x\img_dosio.h" />
     <ClInclude Include="..\fdd\d88head.h" />
     <ClInclude Include="..\fdd\diskdrv.h" />
     <ClInclude Include="..\fdd\fdd_mtr.h" />
@@ -1312,6 +1315,7 @@
     <ClInclude Include="..\i386c\ia32\instructions\fpu\fpumem.h" />
     <ClInclude Include="..\i386c\ia32\instructions\fpu\softfloat3\internals.h" />
     <ClInclude Include="..\i386c\ia32\instructions\fpu\softfloat3\opts-GCC.h" />
+    <ClInclude Include="..\i386c\ia32\instructions\fpu\softfloat3\opts-MSVC.h" />
     <ClInclude Include="..\i386c\ia32\instructions\fpu\softfloat3\platform.h" />
     <ClInclude Include="..\i386c\ia32\instructions\fpu\softfloat3\primitives.h" />
     <ClInclude Include="..\i386c\ia32\instructions\fpu\softfloat3\primitiveTypes.h" />
@@ -1369,6 +1373,7 @@
     <ClInclude Include="..\io\nmiio.h" />
     <ClInclude Include="..\io\np2sysp.h" />
     <ClInclude Include="..\io\npclipio.h" />
+    <ClInclude Include="..\io\npjoyio.h" />
     <ClInclude Include="..\io\pcidev.h" />
     <ClInclude Include="..\io\pci\98graphbridge.h" />
     <ClInclude Include="..\io\pci\cbusbridge.h" />
@@ -1444,6 +1449,7 @@
     <ClInclude Include="..\sound\opntimer.h" />
     <ClInclude Include="..\sound\pcm86.h" />
     <ClInclude Include="..\sound\pcmmix.h" />
+    <ClInclude Include="..\sound\firresample.h" />
     <ClInclude Include="..\sound\psggen.h" />
     <ClInclude Include="..\sound\rhythm.h" />
     <ClInclude Include="..\sound\s98.h" />
@@ -1595,6 +1601,7 @@
     <ClInclude Include="clipmng.h" />
     <ClInclude Include="mousemng.h" />
     <ClInclude Include="np2.h" />
+    <ClInclude Include="commonfix.h" />
     <ClInclude Include="np2arg.h" />
     <ClInclude Include="np2mt.h" />
     <ClInclude Include="oemtext.h" />

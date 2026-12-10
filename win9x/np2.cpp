@@ -442,76 +442,95 @@ static int WM_QueryCancelAutoPlay;
 
 // システムキーフック用
 #ifdef HOOK_SYSKEY
-static HANDLE	np2_hThreadKeyHook = NULL; // キーフック用スレッド
-static int		np2_hThreadKeyHookexit = 0; // スレッド終了フラグ
-static HWND		np2_hThreadKeyHookhWnd = 0;
+#define WM_NP2_SYSKEY        (WM_APP + 0x439)
+#define WM_NP2_SYSKEY_DIRECT (WM_APP + 0x43a)
+
+static HANDLE np2_hThreadKeyHook = NULL;
+static HANDLE np2_hThreadKeyHookStop = NULL;
+static UINT16 np2_syskey_generation = 0;
 LRESULT CALLBACK LowLevelKeyboardProc(INT nCode, WPARAM wParam, LPARAM lParam);
 HHOOK hHook = NULL;
-LRESULT CALLBACK np2_ThreadFuncKeyHook_WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam){
-	switch(msg){
-	case WM_CLOSE:
-		if(!np2_hThreadKeyHookexit) return 0;
-		break;
-	case WM_DESTROY:
-		PostQuitMessage(0);
-		return 0;
-	}
-	return DefWindowProc(hWnd, msg, wParam, lParam);
-}
-static unsigned int __stdcall np2_ThreadFuncKeyHook(LPVOID vdParam) 
+
+static unsigned int __stdcall np2_ThreadFuncKeyHook(LPVOID vdParam)
 {
 	MSG msg;
-	LPCTSTR wndclassname = _T("NP2 Key Hook");
+	HANDLE hReady = (HANDLE)vdParam;
+	HANDLE hStop = np2_hThreadKeyHookStop;
 
-	WNDCLASSEX wcex ={sizeof(WNDCLASSEX), CS_HREDRAW | CS_VREDRAW, np2_ThreadFuncKeyHook_WndProc, 0, 0, g_hInstance, NULL, NULL, (HBRUSH)(COLOR_WINDOW), NULL, wndclassname, NULL};
-
-	if(!RegisterClassEx(&wcex)) return 0;
-
-	if(!(np2_hThreadKeyHookhWnd = CreateWindow(wndclassname, _T("NP2 Key Hook"), WS_POPUPWINDOW, CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, NULL, NULL, g_hInstance, NULL))) return 0;
-
-	ShowWindow( np2_hThreadKeyHookhWnd, SW_HIDE ); // 念のため
-
+	// 低レベルフックの通知を受け取るためのメッセージキューを作成
+	PeekMessage(&msg, NULL, 0, 0, PM_NOREMOVE);
+	hHook = SetWindowsHookEx(WH_KEYBOARD_LL, LowLevelKeyboardProc, g_hInstance, 0);
 	if(!hHook){
-		hHook = SetWindowsHookEx(WH_KEYBOARD_LL, LowLevelKeyboardProc, g_hInstance, 0);
+		return 0;
 	}
-	// メイン メッセージ ループ
-	while( GetMessage(&msg, NULL, 0, 0) > 0 ) {
-		TranslateMessage(&msg);
-		DispatchMessage(&msg);
+	SetEvent(hReady);
+
+	// 終了要求はイベントで受取
+	while(MsgWaitForMultipleObjects(1, &hStop, FALSE, INFINITE, QS_ALLINPUT) == WAIT_OBJECT_0 + 1){
+		while(WaitForSingleObject(hStop, 0) == WAIT_TIMEOUT && PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)){
+			if(msg.message == WM_QUIT){
+				SetEvent(hStop);
+				break;
+			}
+			TranslateMessage(&msg);
+			DispatchMessage(&msg);
+		}
 	}
-	if(hHook){
-		UnhookWindowsHookEx(hHook);
-		hHook = NULL;
-	}
-	np2_hThreadKeyHookhWnd = NULL;
-	np2_hThreadKeyHook = NULL;
-	UnregisterClass(wndclassname, g_hInstance);
+	UnhookWindowsHookEx(hHook);
+	hHook = NULL;
 	return 0;
 }
+
+static void stop_hook_systemkey()
+{
+	if(np2_hThreadKeyHook){
+		SetEvent(np2_hThreadKeyHookStop);
+		WaitForSingleObject(np2_hThreadKeyHook, INFINITE);
+		CloseHandle(np2_hThreadKeyHook);
+		CloseHandle(np2_hThreadKeyHookStop);
+		np2_hThreadKeyHook = NULL;
+		np2_hThreadKeyHookStop = NULL;
+		np2_syskey_generation++;
+	}
+}
+
 static void start_hook_systemkey()
 {
 	unsigned int dwID;
-	if(!np2_hThreadKeyHook){
-		np2_hThreadKeyHook = (HANDLE)_beginthreadex(NULL, 0, np2_ThreadFuncKeyHook, NULL, 0, &dwID);
+	HANDLE hReady;
+	HANDLE hWait[2];
+
+	if(!np2oscfg.syskhook){
+		return;
 	}
-	//if(!hHook){
-	//	hHook = SetWindowsHookEx(WH_KEYBOARD_LL, LowLevelKeyboardProc, g_hInstance, 0);
-	//}
-}
-static void stop_hook_systemkey()
-{
-	if(np2_hThreadKeyHook && np2_hThreadKeyHookhWnd){
-		np2_hThreadKeyHookexit = 1;
-		SendMessage(np2_hThreadKeyHookhWnd , WM_CLOSE , 0 , 0);
-		WaitForSingleObject(np2_hThreadKeyHook, INFINITE);
-		CloseHandle(np2_hThreadKeyHook);
-		np2_hThreadKeyHook = NULL;
-		np2_hThreadKeyHookexit = 0;
+	if(np2_hThreadKeyHook){
+		if(WaitForSingleObject(np2_hThreadKeyHook, 0) != WAIT_OBJECT_0){
+			return;
+		}
+		stop_hook_systemkey();
 	}
-	//if(hHook){
-	//	UnhookWindowsHookEx(hHook);
-	//	hHook = NULL;
-	//}
+
+	hReady = CreateEvent(NULL, TRUE, FALSE, NULL);
+	if(!hReady){
+		return;
+	}
+	np2_hThreadKeyHookStop = CreateEvent(NULL, TRUE, FALSE, NULL);
+	if(!np2_hThreadKeyHookStop){
+		CloseHandle(hReady);
+		return;
+	}
+	np2_hThreadKeyHook = (HANDLE)_beginthreadex(NULL, 0, np2_ThreadFuncKeyHook, hReady, 0, &dwID);
+	if(np2_hThreadKeyHook){
+		hWait[0] = np2_hThreadKeyHook;
+		hWait[1] = hReady;
+		if(WaitForMultipleObjects(2, hWait, FALSE, INFINITE) != WAIT_OBJECT_0 + 1){
+			stop_hook_systemkey();
+		}
+	}else{
+		CloseHandle(np2_hThreadKeyHookStop);
+		np2_hThreadKeyHookStop = NULL;
+	}
+	CloseHandle(hReady);
 }
 #endif
 
@@ -2873,6 +2892,30 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 			np2_multithread_LeaveCriticalSection();
 			break;
 
+#ifdef HOOK_SYSKEY
+		case WM_NP2_SYSKEY:
+		case WM_NP2_SYSKEY_DIRECT:
+			// フック停止・再登録前の入力や非アクティブ時の入力は破棄
+			if(np2oscfg.syskhook && HIWORD(wParam) == np2_syskey_generation && GetForegroundWindow() == hWnd){
+				np2_multithread_EnterCriticalSection();
+				if(msg == WM_NP2_SYSKEY){
+					if((DWORD)lParam & 0x80000000UL){
+						winkbd_keyup(LOWORD(wParam), lParam);
+					}else{
+						winkbd_keydown(LOWORD(wParam), lParam);
+					}
+				}else{
+					if(lParam){
+						keystat_keyup((REG8)LOWORD(wParam));
+					}else{
+						keystat_keydown((REG8)LOWORD(wParam));
+					}
+				}
+				np2_multithread_LeaveCriticalSection();
+			}
+			break;
+#endif
+
 		case WM_KEYDOWN:
 			autokey_sendbufferpos = autokey_sendbufferlen; // コピペ強制終了 np21w ver0.86 rev22
 			if (wParam == VK_F11) {
@@ -3815,94 +3858,40 @@ void createAsciiTo98KeyCodeList(){
 // システムショートカットキー
 LRESULT CALLBACK LowLevelKeyboardProc(INT nCode, WPARAM wParam, LPARAM lParam)
 {
-	if(np2oscfg.syskhook){
-		// By returning a non-zero value from the hook procedure, the
-		// message does not get passed to the target window
-		KBDLLHOOKSTRUCT *pkbhs = (KBDLLHOOKSTRUCT *) lParam;
-		BOOL bControlKeyDown = 0;
-		BOOL bShiftKeyDown = 0;
-		BOOL bAltKeyDown = 0;
+	if(nCode == HC_ACTION && WaitForSingleObject(np2_hThreadKeyHookStop, 0) == WAIT_TIMEOUT){
+		HWND hWnd = GetForegroundWindow();
+		if(hWnd && hWnd == g_hWndMain){
+			KBDLLHOOKSTRUCT *pkbhs = (KBDLLHOOKSTRUCT *)lParam;
+			BOOL keyup = (wParam == WM_KEYUP || wParam == WM_SYSKEYUP);
+			BOOL keydown = (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN);
+			if(keydown || keyup){
+				BOOL bControlKeyDown = (GetAsyncKeyState(VK_LCONTROL) & 0x8000) != 0;
+				BOOL bAltKeyDown = (GetAsyncKeyState(VK_LMENU) & 0x8000) != 0;
+				DWORD vk = pkbhs->vkCode;
+				LPARAM keydata = (LPARAM)((pkbhs->flags << 24) | (pkbhs->scanCode << 16));
 
-		switch (nCode)
-		{
-			case HC_ACTION:
-			{
-				if(GetForegroundWindow()==g_hWndMain){
-					KBDLLHOOKSTRUCT *kbstruct = (KBDLLHOOKSTRUCT*)lParam;
-					// Check to see if the CTRL,DHIFT,ALT key is pressed
-					bControlKeyDown = GetAsyncKeyState (VK_LCONTROL) >> ((sizeof(SHORT) * 8) - 1);
-					bShiftKeyDown = GetAsyncKeyState (VK_LSHIFT) >> ((sizeof(SHORT) * 8) - 1);
-					bAltKeyDown = GetAsyncKeyState (VK_LMENU) >> ((sizeof(SHORT) * 8) - 1);
-            
-					// Disable CTRL+ESC, ALT+TAB, ALT+ESC
-					if (pkbhs->vkCode == VK_ESCAPE && bControlKeyDown
-						|| pkbhs->vkCode == VK_TAB && bAltKeyDown
-						|| pkbhs->vkCode == VK_ESCAPE && bAltKeyDown
-						|| pkbhs->vkCode == VK_LWIN
-						|| pkbhs->vkCode == VK_APPS){
-							
-						switch((int)wParam){
-						case WM_KEYDOWN:
-						case WM_SYSKEYDOWN:
-							//np2_multithread_EnterCriticalSection();
-							winkbd_keydown(kbstruct->vkCode, ((kbstruct->flags)<<24)|(kbstruct->scanCode<<16));
-							//np2_multithread_LeaveCriticalSection();
-							break;
-						case WM_KEYUP:
-						case WM_SYSKEYUP:
-							//np2_multithread_EnterCriticalSection();
-							winkbd_keyup(kbstruct->vkCode, ((kbstruct->flags)<<24)|(kbstruct->scanCode<<16));
-							//np2_multithread_LeaveCriticalSection();
-							break;
-						}
+				// Disable CTRL+ESC, ALT+TAB, ALT+ESC
+				if((vk == VK_ESCAPE && bControlKeyDown)
+					|| (vk == VK_TAB && bAltKeyDown)
+					|| (vk == VK_ESCAPE && bAltKeyDown)
+					|| vk == VK_LWIN
+					|| vk == VK_APPS){
+					if(PostMessage(hWnd, WM_NP2_SYSKEY, MAKEWPARAM(vk, np2_syskey_generation), keydata)){
 						return 1;
 					}
-					if(pkbhs->vkCode == VK_SCROLL && bAltKeyDown && bControlKeyDown){
-						// Ctrl+Alt+ScrollLock → Ctrl+Alt+Delete
-						switch((int)wParam){
-						case WM_KEYDOWN:
-						case WM_SYSKEYDOWN:
-							//np2_multithread_EnterCriticalSection();
-							keystat_keydown(0x39);
-							//np2_multithread_LeaveCriticalSection();
-							break;
-						case WM_KEYUP:
-						case WM_SYSKEYUP:
-							//np2_multithread_EnterCriticalSection();
-							keystat_keyup(0x39);
-							//np2_multithread_LeaveCriticalSection();
-							break;
-						}
+				}else if(vk == VK_SCROLL && bAltKeyDown && bControlKeyDown){
+					// Ctrl+Alt+ScrollLock → Ctrl+Alt+Delete
+					if(PostMessage(hWnd, WM_NP2_SYSKEY_DIRECT, MAKEWPARAM(0x39, np2_syskey_generation), keyup)){
 						return 1;
 					}
-#ifdef HOOK_SYSKEY
-					else if ((pkbhs->vkCode == VK_SNAPSHOT) && (np2oscfg.syskhook)) {
-						// PrintScreen -> COPY
-						switch((int)wParam){
-						case WM_KEYDOWN:
-						case WM_SYSKEYDOWN:
-							//np2_multithread_EnterCriticalSection();
-							keystat_keydown(0x61);
-							//np2_multithread_LeaveCriticalSection();
-							break;
-						case WM_KEYUP:
-						case WM_SYSKEYUP:
-							////np2_multithread_EnterCriticalSection();
-							keystat_keyup(0x61);
-							//np2_multithread_LeaveCriticalSection();
-							break;
-						}
-					}
-#endif
+				}else if(vk == VK_SNAPSHOT){
+					// PrintScreen -> COPY
+					PostMessage(hWnd, WM_NP2_SYSKEY_DIRECT, MAKEWPARAM(0x61, np2_syskey_generation), keyup);
 				}
-				break;
 			}
-
-			default:
-				break;
 		}
 	}
-    return CallNextHookEx (hHook, nCode, wParam, lParam);
+	return CallNextHookEx(hHook, nCode, wParam, lParam);
 }
 #endif
 
